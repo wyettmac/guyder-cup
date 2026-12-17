@@ -138,6 +138,7 @@ input[type=text],input[type=number],select{width:100%;padding:12px;border:1px so
 </style>
 
 <style>
+nav.tabs[hidden]{display:none!important}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav.tabs button{background:none;border:0;min-height:62px;font:600 13px Barlow,sans-serif;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav.tabs button[aria-current=page]{color:var(--g2)}
@@ -252,7 +253,7 @@ let db=null,me=null,ready=false;
 let code=ls.get('tc_code',null);
 let round=null,snapRound=null,players={},teams={},ps={},ts={},logs={};
 const snap={players:{},teams:{},ps:{},ts:{},log:{}};
-let outbox=ls.get('tc_outbox',{});let seenMe=null,lastSt=null;
+let outbox=ls.get('tc_outbox',{});let seenMe=null,lastSt=null,hadRound=false;
 let tab=ls.get('tc_tab','board'),cur=null,openTeam=null,edit=null,ask=null,shareText=null,unsubs=[],loaded=false,loadTimer=null,pending=false,flushing=false,flushT=null,logFix=false,logN=40;
 
 const base=()=>'rounds/'+code;
@@ -315,7 +316,7 @@ setInterval(syncLabel,2000);addEventListener('offline',syncLabel);
 setInterval(flush,10000);addEventListener('online',flush);
 
 function subscribe(){
-  unsubs.forEach(u=>u());unsubs=[];loaded=false;seenMe=null;lastSt=null;rebuildAll();
+  unsubs.forEach(u=>u());unsubs=[];loaded=false;seenMe=null;lastSt=null;hadRound=false;rebuildAll();
   if(!db)return;
   clearTimeout(loadTimer);loadTimer=setTimeout(()=>{if(!loaded)note('Can’t reach the scoreboard yet. Anything you enter is kept on this phone and syncs when you have signal.')},10000);
   const b=base();
@@ -323,7 +324,8 @@ function subscribe(){
   unsubs.push(db.doc(b).onSnapshot(s=>{
     if(!s.metadata.fromCache){loaded=true;clearTimeout(loadTimer);note('')}
     snapRound=s.exists?s.data():null;
-    if(!s.exists&&!s.metadata.fromCache&&!outbox[b]){toast('That round no longer exists.');leave();return}
+    if(!s.exists&&!s.metadata.fromCache&&!outbox[b]){toast(hadRound?'The host ended this round.':'That round no longer exists.');leave();return}
+    if(s.exists)hadRound=true;
     rebuildRound();
     const st0=status();if(round&&lastSt&&st0!==lastSt){if(st0==='live'){tab='score';ls.set('tc_tab',tab);cur=null}else if(st0==='final'){tab='board';ls.set('tc_tab',tab)}}if(round)lastSt=st0;
     render();
@@ -576,6 +578,7 @@ function vRound(){
   <label for="rs">Everyone starts on hole</label><select id="rs" data-act="start-hole">${H.map(h=>`<option ${h===S()?'selected':''}>${h}</option>`).join('')}</select>
   <label>Par for each hole</label><div class="pars">${H.map(h=>`<div><label for="p${h}">${h}</label><input type="number" inputmode="numeric" min="3" max="6" id="p${h}" value="${par(h)}" data-act="par" data-h="${h}"></div>`).join('')}</div></div>`:''}
 
+  ${isMain()?`<div class="card"><h3>End round</h3><p class="muted">Closes the round for everyone: every phone goes back to the start screen and all scores are deleted. Use it to clear out a test round. Share the results first if you want to keep them.</p><button class="btn warn full" data-act="endround">End round for everyone</button></div>`:''}
   <button class="btn alt full" data-act="ask-leave" style="margin-bottom:20px">Leave this round on this phone</button>`;
 }
 
@@ -763,6 +766,11 @@ document.addEventListener('click',e=>{
   else if(a==='decline'){const u=d.u;confirmIt('Decline this request?',`${nameOf(u)} won’t be added to the round.`,'Decline',()=>save(`${base()}/players/${key(u)}`,null,'delete'),true)}
   else if(a==='remove'){const u=d.u;confirmIt(`Remove ${nameOf(u)}?`,'They come off their team and their scores stop counting. They can ask to join again while joining is open.','Remove',()=>{unassign(u);if(isCo(u))setRound({cohosts:round.cohosts.filter(x=>x!==u)});save(`${base()}/players/${key(u)}`,null,'delete')},true)}
   else if(a==='logmore'){logN+=40;render()}
+  else if(a==='endround')confirmIt('End the round for everyone?','Every phone goes back to the start screen and all scores, teams and history for this round are deleted. This can’t be undone.','End round',async()=>{
+    if(!db||navigator.onLine===false){toast('You need signal to end the round.');return}
+    try{await withT(db.doc(base()).delete(),12000);toast('Round ended for everyone.');leave()}
+    catch(err){toast('Couldn’t end the round. Check your signal and try again.')}
+  },true);
   else if(a==='cohost'){const u=d.u;const cs=[...(round.cohosts||[])];if(cs.includes(u))setRound({cohosts:cs.filter(x=>x!==u)});else confirmIt(`Make ${nameOf(u)} a co-host?`,'Co-hosts can let players in, set teams, fix any score, start the round and lock the final scores. Only you can add or remove co-hosts.','Make co-host',()=>setRound({cohosts:[...cs,u]}))}
   else if(a==='ask-leave'){confirmIt('Leave this round?',isMain()?'You’re the host. The round keeps going, and any co-hosts can still run it. Come back with the same code to get your host controls back.':'You can rejoin later with the same code.','Leave',()=>{flushLogs();if(!isHost()&&meP()&&!ok(meP()))save(`${base()}/players/${key(me)}`,null,'delete');setTimeout(leave,0)},true)}
 });
