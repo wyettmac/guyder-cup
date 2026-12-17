@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.googleapis.com https://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.googleapis.com https://*.firebaseio.com https://www.gstatic.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#124a2b">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -33,11 +33,15 @@ button{cursor:pointer}
 
 <style>
 header{background:var(--g);color:#fff;padding:14px 16px 16px;position:sticky;top:0;z-index:5}
-header .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:nowrap;height:40px}
 header h1{font-size:34px;margin:0;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
 header h1 svg{flex:none}
-.pill{background:var(--flag);color:#13241a;font:700 18px "Barlow Condensed",sans-serif;padding:4px 10px;border-radius:6px;letter-spacing:2px}
-#sync{font-size:13px;color:#cfe3d4;margin-left:auto}
+.pill{background:var(--flag);color:#13241a;font:700 16px "Barlow Condensed",sans-serif;padding:3px 8px;border-radius:6px;letter-spacing:2px}
+#sync{font-size:13px;color:#cfe3d4;margin-left:auto;flex:none;width:6.6em;text-align:right;white-space:nowrap;overflow:hidden}
+#sync::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd07f;margin-right:6px;vertical-align:1px}
+#sync.off::before{background:var(--flag)}#sync:empty::before{display:none}
+header h1{font-size:clamp(21px,6.2vw,34px);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+header .pill{flex:none}
 #note{max-width:760px;margin:10px auto 0;padding:0 16px}
 #note div,.banner{background:var(--flag);color:#13241a;border-radius:10px;padding:10px 14px;font-weight:500}
 </style>
@@ -137,7 +141,9 @@ input[type=text],input[type=number],select{width:100%;padding:12px;border:1px so
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav.tabs button{background:none;border:0;min-height:62px;font:600 13px Barlow,sans-serif;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav.tabs button[aria-current=page]{color:var(--g2)}
-nav.tabs svg{width:24px;height:24px}
+nav.tabs svg{width:26px;height:26px;padding:3px 14px;box-sizing:content-box;border-radius:999px}
+nav.tabs button[aria-current=page] svg{background:light-dark(#dcecdf,#1f3a29)}
+nav.tabs button{min-height:66px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#13241a;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw;font-weight:500}
 </style>
 <style>
@@ -155,6 +161,7 @@ nav.tabs svg{width:24px;height:24px}
 .seg small{display:block;color:var(--mute);font-size:13px}
 .seg b{display:block;font:700 19px "Barlow Condensed",sans-serif;margin:4px 0}
 @media(max-width:520px){.seg{grid-template-columns:minmax(0,1fr)}}
+.dchart{min-height:280px}.dchart svg{display:block;max-width:100%;height:auto}
 .bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;padding:5px 0}
 .bars i{display:block;height:14px;border-radius:7px;background:var(--g2)}
 .bars span:last-child{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
@@ -162,8 +169,8 @@ textarea{width:100%;min-height:220px;font:15px/1.4 Barlow,sans-serif;padding:10p
 #tabs .ct{background:var(--red);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:2px}
 </style>
 <nav class="tabs" id="tabs" hidden>
+<button data-tab="score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Score</button>
 <button data-tab="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Leaderboard</button>
-<button data-tab="score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My card</button>
 <button data-tab="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.6 6 .7-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.7z"/></svg>Highlights</button>
 <button data-tab="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.6-3.5 3.4-5.5 7-5.5s6.4 2 7 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.6.2 4.4 1.9 5 4.5"/></svg>Round</button>
 </nav>
@@ -245,7 +252,7 @@ let db=null,me=null,ready=false;
 let code=ls.get('tc_code',null);
 let round=null,snapRound=null,players={},teams={},ps={},ts={},logs={};
 const snap={players:{},teams:{},ps:{},ts:{},log:{}};
-let outbox=ls.get('tc_outbox',{});
+let outbox=ls.get('tc_outbox',{});let seenMe=null,lastSt=null;
 let tab=ls.get('tc_tab','board'),cur=null,openTeam=null,edit=null,ask=null,shareText=null,unsubs=[],loaded=false,loadTimer=null,pending=false,flushing=false,flushT=null,logFix=false,logN=40;
 
 const base=()=>'rounds/'+code;
@@ -302,11 +309,13 @@ async function flush(){
   }
   flushing=false;syncLabel();
 }
-function syncLabel(){const n=Object.keys(outbox).length;$('#sync').textContent=!code?'':n?`${n} change${n>1?'s':''} waiting for signal`:'Live';}
+let pendSince=0;
+function syncLabel(){const n=Object.keys(outbox).length,el=$('#sync');if(!code){el.textContent='';return}if(!n)pendSince=0;else if(!pendSince)pendSince=Date.now();const off=n>0&&(navigator.onLine===false||Date.now()-pendSince>6000);const t=off?`Offline · ${n}`:'Live';if(el.textContent!==t)el.textContent=t;el.classList.toggle('off',off)}
+setInterval(syncLabel,2000);addEventListener('offline',syncLabel);
 setInterval(flush,10000);addEventListener('online',flush);
 
 function subscribe(){
-  unsubs.forEach(u=>u());unsubs=[];loaded=false;rebuildAll();
+  unsubs.forEach(u=>u());unsubs=[];loaded=false;seenMe=null;lastSt=null;rebuildAll();
   if(!db)return;
   clearTimeout(loadTimer);loadTimer=setTimeout(()=>{if(!loaded)note('Can’t reach the scoreboard yet. Anything you enter is kept on this phone and syncs when you have signal.')},10000);
   const b=base();
@@ -315,12 +324,18 @@ function subscribe(){
     if(!s.metadata.fromCache){loaded=true;clearTimeout(loadTimer);note('')}
     snapRound=s.exists?s.data():null;
     if(!s.exists&&!s.metadata.fromCache&&!outbox[b]){toast('That round no longer exists.');leave();return}
-    rebuildRound();render();
+    rebuildRound();
+    const st0=status();if(round&&lastSt&&st0!==lastSt){if(st0==='live'){tab='score';ls.set('tc_tab',tab);cur=null}else if(st0==='final'){tab='board';ls.set('tc_tab',tab)}}if(round)lastSt=st0;
+    render();
   },fail));
   for(const k of KINDS)
     unsubs.push(db.collection(b+'/'+k).onSnapshot(q=>{
       const m={};q.docs.forEach(d=>m[d.id]=d.data());snap[k]=m;rebuild(k);
-      if(k==='players'&&!q.metadata.fromCache&&round&&round.host!==me&&!players[key(me)]&&!outbox[`${b}/players/${key(me)}`]&&Date.now()-ls.get('tc_joinedAt',0)>15000){toast('The host removed you from this round.');leave();return}
+      if(k==='players'&&!q.metadata.fromCache){
+        const mine=snap.players[key(me)];
+        if(mine){seenMe=mine.status||'ok'}
+        else if(seenMe&&!outbox[`${b}/players/${key(me)}`]){toast(seenMe==='pending'?'The host declined your request to join.':'The host removed you from this round.');leave();return}
+      }
       render();
     },fail));
 }
@@ -432,7 +447,7 @@ function bump(f,h,d,u,t,clear){
 }
 
 /* ---------- views ---------- */
-const step=(label,sub,val,attrs,clear=true)=>`<div class="step"><div class="sl">${label}${sub?`<small>${sub}</small>`:''}</div><div class="sc"><button class="sb" data-act="bump" data-d="-1" ${attrs} aria-label="Less">−</button><output>${val==null?'–':esc(val)}</output><button class="sb" data-act="bump" data-d="1" ${attrs} aria-label="More">+</button></div></div>${clear&&val!=null?`<div style="text-align:right"><button class="clr" data-act="clear" ${attrs}>Clear</button></div>`:''}`;
+const step=(label,sub,val,attrs,clear=true)=>`<div class="step"><div class="sl">${label}${sub?`<small>${sub}</small>`:''}</div><div class="sc"><button class="sb" data-act="bump" data-d="-1" ${attrs} aria-label="Less">−</button><output>${val==null?'–':esc(val)}</output><button class="sb" data-act="bump" data-d="1" ${attrs} aria-label="More">+</button></div></div>${clear?`<div style="text-align:right;min-height:30px"><button class="clr" data-act="clear" ${attrs} ${val==null?'style="visibility:hidden" tabindex="-1"':''}>Clear</button></div>`:''}`;
 const stChip=()=>{const s=status();return `<span class="st ${s}">${s==='setup'?'NOT STARTED':s==='final'?'FINAL':'LIVE'}</span>`};
 
 function vLanding(){
@@ -487,7 +502,7 @@ function vScore(){
   let body='';
   if(h<=6){
     body+=step('Your score','',mine.s??null,`data-f="s" data-h="${h}" data-u="${esc(me)}"`);
-    if(partner)body+=`<div class="step"><div class="sl">${esc(nameOf(partner))}<small>Partner’s score</small></div><output>${pp.s??'–'}</output></div>${pp.s==null&&mine.s!=null?`<p class="muted" style="margin:0 0 8px">${esc(nameOf(partner))} hasn’t entered a score, so yours counts for the team. If they enter a lower one, theirs counts instead.</p>`:''}`;
+    if(partner)body+=`<div class="step"><div class="sl">${esc(nameOf(partner))}<small>${pp.s==null&&mine.s!=null?'Not in yet, so yours counts':'Partner’s score'}</small></div><output>${pp.s??'–'}</output></div>`;
   }else{
     body+=step('Team score',tv?.by?`Last entered by ${esc(nameOf(tv.by))}`:'Either partner can enter it',tv?.s??null,`data-f="t" data-h="${h}" data-t="${esc(t.id)}"`);
   }
@@ -495,7 +510,6 @@ function vScore(){
   if(partner)body+=`<div class="step"><div class="sl">${esc(nameOf(partner))}<small>Partner’s drinks</small></div><output>${pp.d||0}</output></div>`;
   const miss=c.missing.map(m=>`<button class="clr" style="color:inherit" data-act="hole" data-h="${m.h}">hole ${m.h}${m.who.length?' ('+m.who.map(u=>u===me?'your score':esc(nameOf(u))+'’s score').join(', ')+')':''}</button>`).join(', ');
   return `${st==='final'?'<div class="banner">The host has locked the final scores.</div><br>':''}
-  ${c.missing.length&&st==='live'?`<div class="banner" style="margin-bottom:12px">Missing: ${miss}. Those holes, and the drinks on them, don’t count until they’re filled in. The host can fill them in too.</div>`:''}
   <div class="card"><div class="holehd">
     <button class="nav" data-act="hole" data-h="${ord[i-1]||''}" ${i===0?'disabled':''} aria-label="Previous hole">‹</button>
     <div><h2>Hole ${h}</h2><div class="muted">Par ${par(h)}</div><span class="badge ${fab(h)}">${fmt(h).toUpperCase()}</span></div>
@@ -504,6 +518,7 @@ function vScore(){
   <div class="card">${body}
   <div class="sum"><div><b>${x.done?x.g:'–'}</b><span>Team gross</span></div><div><b>${x.dr}</b><span>Drinks</span></div><div><b>${x.done?x.g-x.dr:'–'}</b><span>Hole net</span></div></div>
   <div class="chips">${ord.map(k=>`<button class="chip${c.holes[k-1].done?' done':''}${k===h?' cur':''}${c.missing.some(m=>m.h===k)?' miss':''}" data-act="hole" data-h="${k}">${k}</button>`).join('')}</div></div>
+  ${c.missing.length&&st==='live'?`<div class="banner" style="margin-bottom:16px">Missing: ${miss}. Those holes, and the drinks on them, don’t count until they’re filled in. The host can fill them in too.</div>`:''}
   <div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(t.name||'Your team')}</b><div class="muted">${c.thru?`Gross ${c.gross} · Drinks ${c.drinks} · Net ${c.net}`:'No holes finished yet'}</div></div><button class="btn alt" data-act="card" data-team="${esc(t.id)}">Full card</button></div></div>`;
 }
 
@@ -511,6 +526,7 @@ function vHighlights(){
   const bird=birdies(),ds=drinkStats(),sg=segs();const st=status();
   const maxP=Math.max(1,...ds.per.map(x=>x.n)),maxT=Math.max(1,...ds.tm.map(x=>x.n));
   return `<h2>Highlights${stChip()}</h2>
+  <div class="card"><h3>Drinks race</h3><p class="muted" style="margin-top:0">Running drink count for each player, hole by hole. The leaders are in colour${myTeam()?' and your line is thicker':''}.</p><div id="dchart" class="dchart"></div></div>
   <div class="card"><h3>Session winners</h3><div class="seg">${sg.map(s=>`<div><small>Holes ${s.a}–${s.b}</small>${esc(s.label)}<b>${s.top?(s.tie?'Tied':esc(s.top.t.name||'Team')):'–'}</b><small>${s.top?(s.complete||st==='final'?'Winner':'Leading')+' · net '+toPar(s.top.np):'No scores yet'}</small></div>`).join('')}</div><p class="muted">Each session is net to par over its six holes, drinks included.</p></div>
   <div class="card"><h3>Thirstiest golfers</h3>${ds.total?`<p class="muted">${ds.total} drinks logged so far.</p><ul class="bars">${ds.per.filter(x=>x.n).map((x,i)=>`<li><span>${i===0?'<b>':''}${esc(nameOf(x.u))}${i===0?'</b>':''}</span><i style="width:${x.n/maxP*100}%"></i><span>${x.n}</span></li>`).join('')}</ul>`:'<p class="muted">Nobody has logged a drink yet.</p>'}</div>
   <div class="card"><h3>Thirstiest teams</h3>${ds.total?`<ul class="bars">${ds.tm.map(x=>`<li><span>${esc(x.t.name||'Team')}</span><i style="width:${x.n/maxT*100}%"></i><span>${x.n}</span></li>`).join('')}</ul>`:'<p class="muted">No drinks yet.</p>'}</div>
@@ -608,6 +624,7 @@ function render(){
     else if(waitingMe)html=vWaiting();
     else html=tab==='score'?vScore():tab==='hl'?vHighlights():tab==='round'?vRound():vBoard();
     $('#view').innerHTML=html;
+    if(tab==='hl')drawDrinkChart();
   }
   if(shareText!=null&&$('#sharebox'))return;
   const t=openTeam&&teams[openTeam]?{...teams[openTeam],id:openTeam}:null;
@@ -616,6 +633,44 @@ function render(){
   if(shareText!=null&&$('#sharebox')){$('#sharebox').value=shareText;$('#sharebox').select()}
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
+/* ---------- drinks race chart ---------- */
+const RACE=['#c4122f','#1f6b3c','#2d5d8a','#c98a00','#7b3fa0'];
+function drawDrinkChart(){
+  const box=document.getElementById('dchart');if(!box)return;
+  const W=Math.max(280,box.clientWidth),Ht=280,ml=28,mr=92,mt=14,mb=34,iw=W-ml-mr,ih=Ht-mt-mb;
+  const ord=order();
+  const lines=[];
+  for(const t of teamList()){const c=calc(t);for(const u of [t.a,t.b].filter(Boolean)){
+    let last=-1;ord.forEach((h,i)=>{if(c.holes[h-1].done||getP(u,h))last=i});
+    let cum=0;const pts=[[0,0]];for(let i=0;i<=last;i++){cum+=getP(u,ord[i])?.d||0;pts.push([i+1,cum])}
+    lines.push({u,name:nameOf(u),pts,n:cum,last});
+  }}
+  if(!lines.some(l=>l.last>=0)){box.innerHTML='<p class="muted">The race starts once players log their first hole.</p>';return}
+  lines.sort((a,b)=>b.n-a.n);
+  const top=lines.filter(l=>l.n>0).slice(0,5);
+  const ymax=Math.max(4,Math.ceil(Math.max(...lines.map(l=>l.n))/2)*2);
+  const X=i=>ml+iw*i/18,Y=v=>mt+ih-ih*v/ymax;
+  const col=l=>{const k=top.indexOf(l);return k>=0?RACE[k]:'var(--line)'};
+  let g='';
+  for(const v of [0,ymax/2,ymax])g+=`<line x1="${ml}" x2="${ml+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+  const step=iw<300?2:1;
+  ord.forEach((h,i)=>{if(i%step===0)g+=`<text x="${X(i+1)}" y="${Ht-mb+16}" text-anchor="middle" font-size="11" fill="var(--mute)">${h}</text>`});
+  g+=`<text x="${ml+iw/2}" y="${Ht-4}" text-anchor="middle" font-size="12" fill="var(--mute)">Hole</text>`;
+  const draw=l=>{const mine=l.u===me,c=col(l),w=mine?4:top.includes(l)?2.5:1.5;
+    return `<polyline points="${l.pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${c==='var(--line)'&&mine?'var(--ink)':c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`+
+      (l.last>=0?`<circle cx="${X(l.last+1)}" cy="${Y(l.n)}" r="${mine?5:top.includes(l)?4:2.5}" fill="${c==='var(--line)'&&mine?'var(--ink)':c==='var(--line)'?'var(--mute)':c}"/>`:'')};
+  g+=lines.filter(l=>!top.includes(l)&&l.u!==me).map(draw).join('');
+  g+=lines.filter(l=>!top.includes(l)&&l.u===me).map(draw).join('');
+  g+=top.slice().reverse().map(draw).join('');
+  const lab=top.slice();const meL=lines.find(l=>l.u===me);if(meL&&!lab.includes(meL)&&meL.last>=0)lab.push(meL);
+  const ys=lab.map(l=>({l,y:Y(l.n)})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ys.length;i++)if(ys[i].y<ys[i-1].y+15)ys[i].y=ys[i-1].y+15;
+  const over=ys.length?ys[ys.length-1].y-(mt+ih):0;if(over>0)ys.forEach(o=>o.y-=over);
+  for(const o of ys){const c=col(o.l)==='var(--line)'?'var(--ink)':col(o.l);const nm=o.l.name.length>9?o.l.name.slice(0,8)+'…':o.l.name;
+    g+=`<text x="${ml+iw+8}" y="${o.y+4}" font-size="12" font-weight="${o.l.u===me?700:600}" fill="${c}">${esc(o.l.u===me?'You':nm)} ${o.l.n}</text>`}
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="img" aria-label="Running drink count per player by hole">${g}</svg>`;
+}
+addEventListener('resize',()=>{if(tab==='hl')drawDrinkChart()});
 
 /* ---------- share ---------- */
 function buildShare(){
