@@ -162,7 +162,17 @@ nav.tabs button{min-height:66px}
 .seg small{display:block;color:var(--mute);font-size:13px}
 .seg b{display:block;font:700 19px "Barlow Condensed",sans-serif;margin:4px 0}
 @media(max-width:520px){.seg{grid-template-columns:minmax(0,1fr)}}
-.dchart{min-height:280px}.dchart svg{display:block;max-width:100%;height:auto}
+:root{--bar:light-dark(#cfdbd1,#2f4637);--you:light-dark(#c4122f,#ff6b6b);--pt:light-dark(#2d5d8a,#7fb2e5)}
+.dchart{min-height:250px}
+.dhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin:4px 0 10px;text-align:center}
+.dhead div{background:var(--bg);border-radius:10px;padding:6px 4px}.dhead b{display:block;font:700 26px "Barlow Condensed",sans-serif;line-height:1.1}
+.dhead span{font-size:12px;color:var(--mute)}.dhead .hot b{color:var(--you)}
+.dleg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:4px}.dleg i{display:inline-block;width:18px;height:0;vertical-align:middle;margin-right:6px}
+.dleg .ly{border-top:3.5px solid var(--you)}.dleg .lp{border-top:2px dashed var(--pt)}.dleg .lb{height:12px;width:10px;background:var(--bar);border-radius:2px}.dchart svg{display:block;max-width:100%;height:auto}
+.board td.tm small.pd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;white-space:nowrap}.board td.tm small.pd>em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.board td.tm small.pd span{font-weight:600;color:var(--ink)}
+.lbseg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:10px}
+.lbseg button{min-height:42px;border:0;border-radius:9px;background:none;font:700 16px "Barlow Condensed",sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+.lbseg button[aria-pressed=true]{background:var(--g);color:#fff}
 .bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;padding:5px 0}
 .bars i{display:block;height:14px;border-radius:7px;background:var(--g2)}
 .bars span:last-child{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
@@ -475,19 +485,62 @@ function vWaiting(){
   <button class="btn alt full" data-act="ask-leave">Cancel request</button></div>`;
 }
 
+/* ---------- projections ---------- */
+const SESS=h=>h<=6?0:h<=12?1:2;
+const DEFOFF=[0.6,1.2,0.1]; // typical strokes over par per hole: best ball, alternate shot, scramble
+function projections(){
+  const cs=teamList().filter(t=>t.a||t.b).map(t=>({t,c:calc(t)}));
+  const fs=[[0,0],[0,0],[0,0]];
+  cs.forEach(({c})=>c.holes.forEach(x=>{if(x.done){const k=SESS(x.h);fs[k][0]+=x.g-x.par;fs[k][1]++}}));
+  const off=fs.map(([sum,n],k)=>(sum+4*DEFOFF[k])/(n+4));          // field form per session, eased toward typical
+  const out={};
+  for(const {t,c} of cs){
+    if(c.thru<3){out[t.id]=null;continue}
+    const pdRaw=c.mem.map(u=>c.holes.reduce((a,x)=>a+(x.done?(getP(u,x.h)?.d||0):0),0));
+    if(c.thru===18){const pd={};c.mem.forEach((u,k)=>pd[u]=pdRaw[k]);out[t.id]={g:c.gross,d:c.drinks,n:c.net,fin:true,pd};continue}
+    const played=c.holes.filter(x=>x.done);
+    const delta=played.reduce((a,x)=>a+(x.g-x.par-off[SESS(x.h)]),0)/(played.length+2); // team better/worse than field
+    const ts=[[0,0],[0,0],[0,0]];played.forEach(x=>{const k=SESS(x.h);ts[k][0]+=x.g-x.par;ts[k][1]++});
+    const rate=[0,1,2].map(k=>{const base=off[k]+delta,[sm,n]=ts[k];return (sm+3*base)/(n+3)});
+    let g=c.gross;c.holes.forEach(x=>{if(!x.done)g+=x.par+rate[SESS(x.h)]});
+    const G=Math.round(g),D=Math.round(c.drinks/c.thru*18);
+    const raw=pdRaw.map(v=>v/c.thru*18),fl=raw.map(Math.floor);let left=D-fl.reduce((a,v)=>a+v,0);
+    raw.map((v,k)=>[v-fl[k],k]).sort((x,y)=>y[0]-x[0]).forEach(([,k])=>{if(left>0){fl[k]++;left--}});
+    const pd={};c.mem.forEach((u,k)=>pd[u]=fl[k]);
+    out[t.id]={g:G,d:D,n:G-D,pd};
+  }
+  return out;
+}
+let lbMode='live';
 function vBoard(){
   const rows=standings();const mt=myTeam();const st=status();
   if(!rows.length)return `<div class="card">No teams yet. The host sets them up on the Round tab.</div>`;
-  const champ=st==='final'&&rows[0]?.c.thru?rows.filter(r=>r.pos===rows[0].pos):[];
+  const proj=lbMode==='proj';
+  const champ=!proj&&st==='final'&&rows[0]?.c.thru?rows.filter(r=>r.pos===rows[0].pos):[];
+  const parAll=H.reduce((a,h)=>a+par(h),0);
+  let list=rows;
+  if(proj){
+    const P=projections();
+    list=rows.map(r=>({...r,p:P[r.t.id]||null}));
+    list.sort((a,b)=>(!!b.p-!!a.p)||(a.p&&b.p?(a.p.n-b.p.n||a.p.g-b.p.g):0)||(a.t.n||0)-(b.t.n||0));
+    list.forEach(r=>{if(!r.p){r.pos='–';return}const same=list.filter(o=>o.p&&o.p.n===r.p.n&&o.p.g===r.p.g);r.pos=(same.length>1?'T':'')+(list.indexOf(same[0])+1)});
+  }
+  const row=r=>{const {t,c}=r;let G,D,Nn,sub,neg,live=!proj;
+    if(proj){if(r.p){G=r.p.g;D=r.p.d;Nn=r.p.n;sub=toPar(Nn-parAll);neg=Nn-parAll<0}else{G=D=Nn='–';sub='';neg=false}}
+    else{const tp=c.net-c.parThru;G=c.thru?c.gross:'–';D=c.drinks;Nn=c.thru?c.net:'–';sub=c.thru?toPar(tp):'';neg=c.thru&&tp<0}
+    const prog=c.thru===18?'Finished':c.thru?'Thru '+c.thru:'Not started';
+    const who=proj?(r.p?c.mem.map(u=>`<small class="pd"><em>${esc(nameOf(u))}</em><span>${r.p.pd[u]} drink${r.p.pd[u]===1?'':'s'}</span></small>`).join(''):`<small>${c.mem.map(u=>esc(nameOf(u))).join(' & ')||'No players'} · projection after 3 holes</small>`):'';
+    return `<tr data-team="${esc(t.id)}" class="${mt&&mt.id===t.id?'mine':''}">
+  <td class="pos">${r.pos}</td>
+  <td class="tm">${esc(t.name||'Team')}${proj?who:`<small>${c.mem.map(u=>esc(nameOf(u))).join(' & ')||'No players'} · ${prog}`}${!proj&&c.missing.length?` · <span class="under">missing hole${c.missing.length>1?'s':''} ${c.missing.map(m=>m.h).join(', ')}</span>`:''}${proj?'':'</small>'}</td>
+  <td>${G}</td><td>${D}</td>
+  <td class="net${neg?' under':''}">${Nn}<small>${sub}</small></td></tr>`};
   return `${champ.length?`<div class="champ">${TROPHY}<div><span>Guyder Cup ${new Date(round.created||Date.now()).getFullYear()} champion${champ.length>1?'s (tied)':'s'}</span>${champ.map(r=>`<b>${esc(r.t.name||'Team')}</b><span>${r.c.mem.map(u=>esc(nameOf(u))).join(' & ')} · net ${r.c.net}</span>`).join('')}</div></div>`:''}
-  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Leaderboard${stChip()}</h2><button class="btn alt sm" data-act="share">Share results</button></div>
-  <p class="muted">${esc(round?.course||'')}${round?.course?' · ':''}Net = gross minus drinks on scored holes. Ties go to the lower gross. Tap a team for its scorecard.</p>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Leaderboard${stChip()}</h2><button class="btn alt sm" data-act="share">Share results</button></div>
+  <div class="lbseg" role="group" aria-label="Leaderboard view"><button data-act="lbmode" data-m="live" aria-pressed="${!proj}">Live</button><button data-act="lbmode" data-m="proj" aria-pressed="${proj}">Projected</button></div>
+  <p class="muted">${proj?'Where each team is on pace to finish, from how they’re playing so far, adjusted for best ball, alternate shot and scramble. Drinks at their current pace. Shows once a team has played 3 holes.':`${esc(round?.course||'')}${round?.course?' · ':''}Net = gross minus drinks on scored holes. Ties go to the lower gross. Tap a team for its scorecard.`}</p>
   <table class="board"><thead><tr><th>Pos</th><th>Team</th><th>Gross</th><th>Drinks</th><th>Net</th></tr></thead><tbody>
-  ${rows.map(({t,c,pos})=>{const tp=c.net-c.parThru;return `<tr data-team="${esc(t.id)}" class="${mt&&mt.id===t.id?'mine':''}">
-  <td class="pos">${pos}</td>
-  <td class="tm">${esc(t.name||'Team')}<small>${c.mem.map(u=>esc(nameOf(u))).join(' & ')||'No players'} · ${c.thru===18?'Finished':c.thru?'Thru '+c.thru:'Not started'}${c.missing.length?` · <span class="under">missing hole${c.missing.length>1?'s':''} ${c.missing.map(m=>m.h).join(', ')}</span>`:''}</small></td>
-  <td>${c.thru?c.gross:'–'}</td><td>${c.drinks}</td>
-  <td class="net${c.thru&&tp<0?' under':''}">${c.thru?c.net:'–'}<small>${c.thru?toPar(tp):''}</small></td></tr>`}).join('')}
+  ${list.map(row).join('')}
   </tbody></table>${S()!==1?`<p class="muted">Everyone started on hole ${S()}.</p>`:''}`;
 }
 
@@ -528,7 +581,7 @@ function vHighlights(){
   const bird=birdies(),ds=drinkStats(),sg=segs();const st=status();
   const maxP=Math.max(1,...ds.per.map(x=>x.n)),maxT=Math.max(1,...ds.tm.map(x=>x.n));
   return `<h2>Highlights${stChip()}</h2>
-  <div class="card"><h3>Drinks race</h3><p class="muted" style="margin-top:0">Running drink count for each player, hole by hole. The leaders are in colour${myTeam()?' and your line is thicker':''}.</p><div id="dchart" class="dchart"></div></div>
+  <div class="card"><h3>You vs the group</h3><p class="muted" style="margin-top:0">Drinks on each hole. Grey bars are the group’s average for that hole${myTeam()?'; the lines are you and your partner':''}.</p><div id="dhead" class="dhead"></div><div id="dchart" class="dchart"></div><div class="dleg">${myTeam()?'<span><i class="ly"></i>You</span><span><i class="lp"></i>Partner</span>':''}<span><i class="lb"></i>Group average</span></div></div>
   <div class="card"><h3>Session winners</h3><div class="seg">${sg.map(s=>`<div><small>Holes ${s.a}–${s.b}</small>${esc(s.label)}<b>${s.top?(s.tie?'Tied':esc(s.top.t.name||'Team')):'–'}</b><small>${s.top?(s.complete||st==='final'?'Winner':'Leading')+' · net '+toPar(s.top.np):'No scores yet'}</small></div>`).join('')}</div><p class="muted">Each session is net to par over its six holes, drinks included.</p></div>
   <div class="card"><h3>Thirstiest golfers</h3>${ds.total?`<p class="muted">${ds.total} drinks logged so far.</p><ul class="bars">${ds.per.filter(x=>x.n).map((x,i)=>`<li><span>${i===0?'<b>':''}${esc(nameOf(x.u))}${i===0?'</b>':''}</span><i style="width:${x.n/maxP*100}%"></i><span>${x.n}</span></li>`).join('')}</ul>`:'<p class="muted">Nobody has logged a drink yet.</p>'}</div>
   <div class="card"><h3>Thirstiest teams</h3>${ds.total?`<ul class="bars">${ds.tm.map(x=>`<li><span>${esc(x.t.name||'Team')}</span><i style="width:${x.n/maxT*100}%"></i><span>${x.n}</span></li>`).join('')}</ul>`:'<p class="muted">No drinks yet.</p>'}</div>
@@ -636,42 +689,38 @@ function render(){
   if(shareText!=null&&$('#sharebox')){$('#sharebox').value=shareText;$('#sharebox').select()}
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
-/* ---------- drinks race chart ---------- */
-const RACE=['#c4122f','#1f6b3c','#2d5d8a','#c98a00','#7b3fa0'];
+/* ---------- you vs the group chart ---------- */
 function drawDrinkChart(){
-  const box=document.getElementById('dchart');if(!box)return;
-  const W=Math.max(280,box.clientWidth),Ht=280,ml=28,mr=92,mt=14,mb=34,iw=W-ml-mr,ih=Ht-mt-mb;
-  const ord=order();
-  const lines=[];
-  for(const t of teamList()){const c=calc(t);for(const u of [t.a,t.b].filter(Boolean)){
-    let last=-1;ord.forEach((h,i)=>{if(c.holes[h-1].done||getP(u,h))last=i});
-    let cum=0;const pts=[[0,0]];for(let i=0;i<=last;i++){cum+=getP(u,ord[i])?.d||0;pts.push([i+1,cum])}
-    lines.push({u,name:nameOf(u),pts,n:cum,last});
-  }}
-  if(!lines.some(l=>l.last>=0)){box.innerHTML='<p class="muted">The race starts once players log their first hole.</p>';return}
-  lines.sort((a,b)=>b.n-a.n);
-  const top=lines.filter(l=>l.n>0).slice(0,5);
-  const ymax=Math.max(4,Math.ceil(Math.max(...lines.map(l=>l.n))/2)*2);
-  const X=i=>ml+iw*i/18,Y=v=>mt+ih-ih*v/ymax;
-  const col=l=>{const k=top.indexOf(l);return k>=0?RACE[k]:'var(--line)'};
+  const box=document.getElementById('dchart'),head=document.getElementById('dhead');if(!box)return;
+  const W=Math.max(280,box.clientWidth),Ht=250,ml=26,mr=8,mt=12,mb=32,iw=W-ml-mr,ih=Ht-mt-mb;
+  const ord=order(),tl=teamList();
+  const played=(u,t,c,h)=>c.holes[h-1].done||!!getP(u,h);
+  const mem=[];for(const t of tl){const c=calc(t);for(const u of [t.a,t.b].filter(Boolean))mem.push({u,t,c})}
+  const avg=ord.map(h=>{const p=mem.filter(m=>played(m.u,m.t,m.c,h));return p.length?p.reduce((a,m)=>a+(getP(m.u,h)?.d||0),0)/p.length:null});
+  const mt_=myTeam(),meM=mem.find(m=>m.u===me),ptM=mt_?mem.find(m=>m.t.id===mt_.id&&m.u!==me):null;
+  const series=m=>m?ord.map(h=>played(m.u,m.t,m.c,h)?(getP(m.u,h)?.d||0):null):null;
+  const ys=series(meM),ps=series(ptM);
+  if(avg.every(v=>v==null)){box.innerHTML='<p class="muted">The chart fills in once players log their first hole.</p>';head.innerHTML='';return}
+  const all=[...avg,...(ys||[]),...(ps||[])].filter(v=>v!=null);
+  const ymax=Math.max(3,Math.ceil(Math.max(...all)));
+  const X=i=>ml+iw*(i+0.5)/18,Y=v=>mt+ih-ih*v/ymax,bw=Math.max(6,iw/18*0.62);
   let g='';
-  for(const v of [0,ymax/2,ymax])g+=`<line x1="${ml}" x2="${ml+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+  for(let v=0;v<=ymax;v++)g+=`<line x1="${ml}" x2="${ml+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="${v?1:1.5}"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+  avg.forEach((v,i)=>{if(v!=null&&v>0)g+=`<rect x="${X(i)-bw/2}" y="${Y(v)}" width="${bw}" height="${Y(0)-Y(v)}" rx="3" fill="var(--bar)"/>`});
   const step=iw<300?2:1;
-  ord.forEach((h,i)=>{if(i%step===0)g+=`<text x="${X(i+1)}" y="${Ht-mb+16}" text-anchor="middle" font-size="11" fill="var(--mute)">${h}</text>`});
+  ord.forEach((h,i)=>{if(i%step===0)g+=`<text x="${X(i)}" y="${Ht-mb+16}" text-anchor="middle" font-size="11" fill="var(--mute)">${h}</text>`});
   g+=`<text x="${ml+iw/2}" y="${Ht-4}" text-anchor="middle" font-size="12" fill="var(--mute)">Hole</text>`;
-  const draw=l=>{const mine=l.u===me,c=col(l),w=mine?4:top.includes(l)?2.5:1.5;
-    return `<polyline points="${l.pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${c==='var(--line)'&&mine?'var(--ink)':c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`+
-      (l.last>=0?`<circle cx="${X(l.last+1)}" cy="${Y(l.n)}" r="${mine?5:top.includes(l)?4:2.5}" fill="${c==='var(--line)'&&mine?'var(--ink)':c==='var(--line)'?'var(--mute)':c}"/>`:'')};
-  g+=lines.filter(l=>!top.includes(l)&&l.u!==me).map(draw).join('');
-  g+=lines.filter(l=>!top.includes(l)&&l.u===me).map(draw).join('');
-  g+=top.slice().reverse().map(draw).join('');
-  const lab=top.slice();const meL=lines.find(l=>l.u===me);if(meL&&!lab.includes(meL)&&meL.last>=0)lab.push(meL);
-  const ys=lab.map(l=>({l,y:Y(l.n)})).sort((a,b)=>a.y-b.y);
-  for(let i=1;i<ys.length;i++)if(ys[i].y<ys[i-1].y+15)ys[i].y=ys[i-1].y+15;
-  const over=ys.length?ys[ys.length-1].y-(mt+ih):0;if(over>0)ys.forEach(o=>o.y-=over);
-  for(const o of ys){const c=col(o.l)==='var(--line)'?'var(--ink)':col(o.l);const nm=o.l.name.length>9?o.l.name.slice(0,8)+'…':o.l.name;
-    g+=`<text x="${ml+iw+8}" y="${o.y+4}" font-size="12" font-weight="${o.l.u===me?700:600}" fill="${c}">${esc(o.l.u===me?'You':nm)} ${o.l.n}</text>`}
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="img" aria-label="Running drink count per player by hole">${g}</svg>`;
+  const line=(arr,col,w,dash,hollow)=>{if(!arr)return '';let out='',seg=[];
+    const flush=()=>{if(seg.length>1)out+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round" stroke-linecap="round"/>`;seg=[]};
+    arr.forEach((v,i)=>{if(v==null)flush();else seg.push(X(i)+','+Y(v))});flush();
+    arr.forEach((v,i)=>{if(v!=null)out+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${hollow?3.5:4.5}" fill="${hollow?'var(--card)':col}" stroke="${col}" stroke-width="2"/>`});return out};
+  g+=line(ps,'var(--pt)',2,true,true)+line(ys,'var(--you)',3.5,false,false);
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="img" aria-label="Drinks per hole: you and your partner against the group average">${g}</svg>`;
+  if(ys){
+    const mine=ys.reduce((a,v)=>a+(v||0),0),part=ps?ps.reduce((a,v)=>a+(v||0),0):null;
+    const pace=ys.reduce((a,v,i)=>a+(v!=null&&avg[i]!=null?avg[i]:0),0),diff=Math.round((mine-pace)*10)/10;
+    head.innerHTML=`<div><b>${mine}</b><span>You</span></div>${ptM?`<div><b>${part}</b><span>${esc(nameOf(ptM.u))}</span></div>`:''}<div><b>${Math.round(pace*10)/10}</b><span>Group, same holes</span></div><div class="${diff>0?'hot':''}"><b>${diff>0?'+':''}${diff}</b><span>${diff>0?'Ahead of the group':diff<0?'Behind the group':'Right on pace'}</span></div>`;
+  }else head.innerHTML='';
 }
 addEventListener('resize',()=>{if(tab==='hl')drawDrinkChart()});
 
@@ -766,6 +815,7 @@ document.addEventListener('click',e=>{
   else if(a==='decline'){const u=d.u;confirmIt('Decline this request?',`${nameOf(u)} won’t be added to the round.`,'Decline',()=>save(`${base()}/players/${key(u)}`,null,'delete'),true)}
   else if(a==='remove'){const u=d.u;confirmIt(`Remove ${nameOf(u)}?`,'They come off their team and their scores stop counting. They can ask to join again while joining is open.','Remove',()=>{unassign(u);if(isCo(u))setRound({cohosts:round.cohosts.filter(x=>x!==u)});save(`${base()}/players/${key(u)}`,null,'delete')},true)}
   else if(a==='logmore'){logN+=40;render()}
+  else if(a==='lbmode'){lbMode=d.m==='proj'?'proj':'live';render()}
   else if(a==='endround')confirmIt('End the round for everyone?','Every phone goes back to the start screen and all scores, teams and history for this round are deleted. This can’t be undone.','End round',async()=>{
     if(!db||navigator.onLine===false){toast('You need signal to end the round.');return}
     try{await withT(db.doc(base()).delete(),12000);toast('Round ended for everyone.');leave()}
